@@ -341,6 +341,7 @@ app.put("/api/settings/profile", async (req, res) => {
     try {
         const userId = req.user.user_id;
         const { full_name, email, username } = req.body;
+        
 
         const fullName = String(full_name || "").trim();
         const userEmail = String(email || "").trim().toLowerCase();
@@ -1105,6 +1106,7 @@ app.delete("/api/products/:id", async (req, res) => {
 app.get("/api/notifications", async (req, res) => {
     try {
         const userId = req.user.user_id;
+        console.log("NOTIFICATIONS ROUTE HIT:", userId);
 
         // Get today's date based on Philippine time
         const today = new Intl.DateTimeFormat("en-CA", {
