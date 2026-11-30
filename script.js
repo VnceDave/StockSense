@@ -2730,6 +2730,7 @@ function renderSettings() {
     </div>
 </div>
 
+
                     <button type="submit" class="btn btn-primary">
                         Change Password
                     </button>

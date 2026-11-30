@@ -1096,13 +1096,25 @@ app.delete("/api/products/:id", async (req, res) => {
     }
 });
 
+
 // =====================================
 // NOTIFICATIONS
-// Generated from the logged-in shop's products.
+// Stock, expired, and expiring soon alerts
 // =====================================
 
 app.get("/api/notifications", async (req, res) => {
     try {
+        const userId = req.user.user_id;
+
+        // Get today's date based on Philippine time
+        const today = new Intl.DateTimeFormat("en-CA", {
+            timeZone: "Asia/Manila",
+            year: "numeric",
+            month: "2-digit",
+            day: "2-digit"
+        }).format(new Date());
+
+        // LOW STOCK AND OUT OF STOCK
         const [products] = await db.execute(
             `SELECT
                 p.product_id,
@@ -1116,10 +1128,10 @@ app.get("/api/notifications", async (req, res) => {
                AND p.is_active = 1
                AND COALESCE(i.quantity, 0) <= p.reorder_level
              ORDER BY quantity ASC, p.product_name ASC`,
-            [req.user.user_id]
+            [userId]
         );
 
-        const notifications = products.map(product => {
+        const stockNotifications = products.map(product => {
             const outOfStock = Number(product.quantity) === 0;
 
             return {
@@ -1138,6 +1150,58 @@ app.get("/api/notifications", async (req, res) => {
             };
         });
 
+        // EXPIRED AND EXPIRING SOON BATCHES
+        
+        // EXPIRED AND EXPIRING SOON PURCHASE ITEMS
+        const [expiredItems] = await db.execute(
+            `SELECT
+                pi.purchase_item_id,
+                pi.product_id,
+                pr.product_name,
+                pi.quantity,
+                DATE_FORMAT(pi.expiry_date, '%Y-%m-%d') AS expiry_date,
+                CASE
+                    WHEN DATE(pi.expiry_date) <= ? THEN 1
+                    ELSE 0
+                END AS is_expired
+             FROM purchase_items pi
+             INNER JOIN purchases pu
+                ON pi.purchase_id = pu.purchase_id
+             INNER JOIN products pr
+                ON pi.product_id = pr.product_id
+             WHERE pu.user_id = ?
+               AND pr.user_id = ?
+               AND pu.status = 'Received'
+               AND pr.is_active = 1
+               AND pi.expiry_date IS NOT NULL
+               AND DATE(pi.expiry_date) <= DATE_ADD(?, INTERVAL 7 DAY)
+             ORDER BY pi.expiry_date ASC`,
+            [today, userId, userId, today]
+        );
+
+        const expiryNotifications = expiredItems.map(item => {
+            const expired = Number(item.is_expired) === 1;
+
+            return {
+                id: `expiry-${item.purchase_item_id}`,
+                type: expired ? "expired" : "expiring_soon",
+                title: expired ? "Expired Product" : "Expiring Soon",
+                message: expired
+                    ? `${item.product_name} has expired. Please check this item.`
+                    : `${item.product_name} will expire on ${item.expiry_date}.`,
+                product_id: item.product_id,
+                product_name: item.product_name,
+                quantity: Number(item.quantity),
+                expiry_date: item.expiry_date
+            };
+        });
+
+        // COMBINE ALL NOTIFICATIONS
+        const notifications = [
+            ...expiryNotifications,
+            ...stockNotifications
+        ];
+
         res.json({
             success: true,
             notifications,
@@ -1153,6 +1217,7 @@ app.get("/api/notifications", async (req, res) => {
         });
     }
 });
+
 
 // =====================================
 // SUPPLIERS
