@@ -1156,30 +1156,30 @@ app.get("/api/notifications", async (req, res) => {
         
         // EXPIRED AND EXPIRING SOON PURCHASE ITEMS
         const [expiredItems] = await db.execute(
-            `SELECT
-                pi.purchase_item_id,
-                pi.product_id,
-                pr.product_name,
-                pi.quantity,
-                DATE_FORMAT(pi.expiry_date, '%Y-%m-%d') AS expiry_date,
-                CASE
-                    WHEN DATE(pi.expiry_date) <= ? THEN 1
-                    ELSE 0
-                END AS is_expired
-             FROM purchase_items pi
-             INNER JOIN purchases pu
-                ON pi.purchase_id = pu.purchase_id
-             INNER JOIN products pr
-                ON pi.product_id = pr.product_id
-             WHERE pu.user_id = ?
-               AND pr.user_id = ?
-               AND pu.status = 'Received'
-               AND pr.is_active = 1
-               AND pi.expiry_date IS NOT NULL
-               AND DATE(pi.expiry_date) <= DATE_ADD(?, INTERVAL 7 DAY)
-             ORDER BY pi.expiry_date ASC`,
-            [today, userId, userId, today]
-        );
+    `SELECT
+        pi.purchase_item_id,
+        pi.product_id,
+        pr.product_name,
+        pi.quantity,
+        DATE_FORMAT(pi.expiry_date, '%Y-%m-%d') AS expiry_date,
+        CASE
+            WHEN DATE(pi.expiry_date) <= CURDATE() THEN 1
+            ELSE 0
+        END AS is_expired
+     FROM purchase_items pi
+     INNER JOIN purchases pu
+        ON pi.purchase_id = pu.purchase_id
+     INNER JOIN products pr
+        ON pi.product_id = pr.product_id
+     WHERE pu.user_id = ?
+       AND pr.user_id = ?
+       AND LOWER(pu.status) = 'received'
+       AND pr.is_active = 1
+       AND pi.expiry_date IS NOT NULL
+       AND DATE(pi.expiry_date) <= DATE_ADD(CURDATE(), INTERVAL 7 DAY)
+     ORDER BY pi.expiry_date ASC`,
+    [userId, userId]
+);
 
         console.log("NOTIFICATION DEBUG:", {
     today,
