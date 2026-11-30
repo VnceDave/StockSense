@@ -1179,6 +1179,13 @@ app.get("/api/notifications", async (req, res) => {
             [today, userId, userId, today]
         );
 
+        console.log("NOTIFICATION DEBUG:", {
+    today,
+    userId,
+    expiredItemsCount: expiredItems.length,
+    expiredItems
+});
+
         const expiryNotifications = expiredItems.map(item => {
             const expired = Number(item.is_expired) === 1;
 
